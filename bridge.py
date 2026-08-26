@@ -56,6 +56,37 @@ def fetch_raw(url):
     return fetch(url)["picks"]
 
 
+def classify(exc):
+    """Turn a fetch() failure into (kind, human message). Pure, so it can be unit-tested.
+
+    WHY THIS EXISTS: poll_bridge() used to swallow every exception and return, so the draft page
+    kept showing a green "live · 0 picks received" light while the mailbox was completely dead.
+    That is the worst possible failure on draft day — it looks connected. The mailbox 401'd for a
+    month before anyone noticed (Firebase test-mode rules expire ~30 days after the database is
+    created, and nothing surfaced it).
+
+    A 401/403 is NEVER transient: the Firebase rules deny access and no amount of retrying fixes it.
+    A connection error usually IS transient, so the caller can stay quiet for a tick before shouting.
+    """
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    if isinstance(status, int) and status >= 400:
+        if status in (401, 403):
+            return "denied", ("the mailbox refused us (permission denied). The Firebase rules have "
+                              "expired or deny access — set .read/.write to true in the Realtime "
+                              "Database Rules tab, then Publish.")
+        if status == 404:
+            return "missing", "the mailbox doesn't exist (404) — check the [bridge] url in secrets."
+        return "http", f"the mailbox returned HTTP {status}."
+    if isinstance(exc, ValueError):        # includes JSON decode errors (status was fine)
+        return "bad_data", "the mailbox returned something that isn't valid JSON."
+    return "offline", "can't reach the mailbox right now (network) — still retrying."
+
+
+def is_transient(kind):
+    """True when a failure is worth retrying quietly instead of alarming mid-draft."""
+    return kind == "offline"
+
+
 def meta_updates(meta, cur_teams=None, cur_slot=None, latched=False):
     """What a mailbox `meta` should change about the league shape, and whether to stop listening.
 

@@ -420,11 +420,33 @@ elif bridge_url:
         with c2:
             sync_active = st.toggle("Live", value=True, key="live_on",
                                     help="Auto-pull picks from your draft site via the browser bridge.")
-        dot = "🟢 live" if sync_active else "⚪ paused"
         n = st.session_state.get("pick_count", 0)
         shape = (f" · seat {st.session_state.get('slot')} of {st.session_state.get('teams')} (auto)"
                  if st.session_state.get("bridge_meta_applied") else "")
+        # The light must never be green while the mailbox is unreachable — that exact lie (green +
+        # "0 picks received" against a 401'd mailbox) is what hid a month-long outage. `bridge_fails`
+        # is set by poll_bridge below; this caption only re-renders on a full app rerun, so the
+        # fragment ALSO renders its own error box (which does refresh every tick).
+        if not sync_active:
+            dot = "⚪ paused"
+        elif st.session_state.get("bridge_fails"):
+            dot = "🔴 not reaching the mailbox"
+        else:
+            dot = "🟢 live"
         st.caption(f"{dot} · browser bridge · {n} pick{'s' if n != 1 else ''} received{shape}")
+        # Verify the pipe without opening the browser console — the setup step most likely to be
+        # done by someone who has never pressed F12.
+        if st.button("Test connection", icon=":material/network_check:",
+                     help="One-shot read of the Firebase mailbox, with the real reason if it fails."):
+            try:
+                _probe = bridge.fetch(bridge_url)
+            except Exception as _exc:
+                st.error(f"Bridge offline — {bridge.classify(_exc)[1]}", icon=":material/link_off:")
+            else:
+                _np = len(_probe["picks"])
+                st.success(f"Mailbox reachable · {_np} pick{'s' if _np != 1 else ''} in it"
+                           + (" (empty — the userscript hasn't sent anything yet)" if not _np else ""),
+                           icon=":material/check_circle:")
 
     if sync_active:
         by_name = board_name_map(os.path.getmtime("value_board.csv"))
@@ -433,8 +455,26 @@ elif bridge_url:
         def poll_bridge():
             try:
                 payload = bridge.fetch(bridge_url)
-            except Exception:
-                return   # transient network hiccup — keep last state, retry next tick
+            except Exception as exc:
+                kind, why = bridge.classify(exc)
+                fails = st.session_state.get("bridge_fails", 0) + 1
+                st.session_state["bridge_fails"] = fails
+                # Shout immediately for a PERMANENT failure (rules denied, wrong URL) — retrying
+                # can't fix it and mid-draft seconds matter. A network blip only after it has failed
+                # twice in a row (~8s), so an ordinary hiccup stays quiet.
+                if not bridge.is_transient(kind) or fails >= 2:
+                    st.error(f"Bridge offline — {why}", icon=":material/link_off:")
+                # The status caption lives OUTSIDE this fragment, so it only re-renders on a full
+                # app rerun — and during an outage no picks arrive to trigger one, which is how the
+                # dot stayed green. Force exactly ONE rerun on the 0->failing transition so the dot
+                # goes red; later consecutive failures don't rerun, so this can't loop.
+                if fails == 1:
+                    st.rerun(scope="app")
+                return   # keep last state either way; the next tick retries
+            if st.session_state.get("bridge_fails"):
+                st.session_state["bridge_fails"] = 0
+                st.rerun(scope="app")      # recovered — put the dot back to green
+            st.session_state["bridge_fails"] = 0
             raw, meta = payload["picks"], payload["meta"]
 
             # Apply the league shape ESPN gave us — ONCE, so manual tweaks afterward stick. teams/slot

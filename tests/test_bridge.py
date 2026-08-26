@@ -168,4 +168,39 @@ check("null meta (empty mailbox) changes nothing and does not latch", u == {} an
 u, latch = bridge.meta_updates({"teams": 12, "slot": 0}, cur_teams=12, cur_slot=12, latched=False)
 check("slot 0 is not a seat — does not latch", latch is False)
 
+
+# ---- classify / is_transient: the mailbox must never fail silently -------------------------------
+# A green "live · 0 picks received" light against a dead mailbox hid a month-long outage. These pin
+# the two things that matter: a 401 is permanent and says WHY, a network blip stays transient.
+import requests
+
+
+def _exc(status):
+    """A requests HTTPError carrying a response with this status, as raise_for_status() raises it."""
+    r = requests.Response()
+    r.status_code = status
+    return requests.HTTPError(f"{status}", response=r)
+
+
+check("401 classifies as denied", bridge.classify(_exc(401))[0] == "denied")
+check("403 classifies as denied", bridge.classify(_exc(403))[0] == "denied")
+check("denied message names the Firebase rules fix", "Rules" in bridge.classify(_exc(401))[1])
+check("404 classifies as missing", bridge.classify(_exc(404))[0] == "missing")
+check("missing message points at the secrets url", "secrets" in bridge.classify(_exc(404))[1])
+check("500 classifies as http", bridge.classify(_exc(500))[0] == "http")
+check("http message carries the status code", "500" in bridge.classify(_exc(500))[1])
+check("connection error classifies as offline",
+      bridge.classify(requests.ConnectionError("boom"))[0] == "offline")
+check("timeout classifies as offline", bridge.classify(requests.Timeout("slow"))[0] == "offline")
+check("bare JSON error classifies as bad_data", bridge.classify(ValueError("nope"))[0] == "bad_data")
+check("a 2xx response on the exception is NOT read as an HTTP error",
+      bridge.classify(_exc(200))[0] != "http")
+check("every kind returns a non-empty message",
+      all(bridge.classify(e)[1].strip() for e in (_exc(401), _exc(404), _exc(500),
+                                                  requests.ConnectionError("x"), ValueError("y"))))
+check("only offline is transient", bridge.is_transient("offline") is True)
+check("denied is NOT transient — retrying cannot fix rules", bridge.is_transient("denied") is False)
+check("missing is NOT transient", bridge.is_transient("missing") is False)
+check("bad_data is NOT transient", bridge.is_transient("bad_data") is False)
+
 print(f"\n{passed} checks passed ✅")

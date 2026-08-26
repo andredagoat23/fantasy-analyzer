@@ -212,6 +212,25 @@ if os.path.exists(secrets_path):
             sources.append("bridge(env)")
         ok(f"sync source configured: {', '.join(sources)}") if sources \
             else warn("no live-sync source configured", "Sleeper is entered in-app; else manual mode")
+
+        # ACTUALLY TALK TO THE MAILBOX. "bridge configured" told us nothing: the Firebase rules
+        # expired ~30 days after the database was created and the mailbox 401'd for a MONTH while
+        # both this line and the app's own status light kept saying everything was fine. A bridge
+        # that is configured but broken is strictly worse than no bridge — you plan around it.
+        _burl = os.environ.get("FA_BRIDGE_URL") or (sec.get("bridge") or {}).get("url")
+        if _burl:
+            sys.path.insert(0, _p("."))
+            import bridge as _bridge
+            try:
+                _payload = _bridge.fetch(_burl.rstrip("/"))
+            except Exception as _e:
+                _kind, _why = _bridge.classify(_e)
+                if _bridge.is_transient(_kind):
+                    warn("bridge mailbox unreachable right now", _why)
+                else:
+                    fail("bridge mailbox is BROKEN", _why)
+            else:
+                ok(f"bridge mailbox reachable ({len(_payload['picks'])} pick(s) in it)")
     except Exception as e:
         warn("could not parse .streamlit/secrets.toml", str(e))
 else:

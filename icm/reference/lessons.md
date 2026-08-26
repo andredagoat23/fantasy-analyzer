@@ -941,6 +941,36 @@ Format: **Symptom → Root cause → Fix → Principle it teaches.**
 
 ---
 
+## L59 — A status light that can only say "on" is not a status light (Aug 2026)
+- **Symptom.** The live-draft bridge had been completely dead for about a MONTH and nothing said so.
+  The draft page showed **`🟢 live · browser bridge · 0 picks received`**, and `preflight.py` reported
+  **`ok sync source configured: espn, bridge`**. Both were green. The mailbox was returning
+  **HTTP 401 `{"error":"Permission denied"}`** on every read and write.
+- **Root cause — two separate lies, same shape.**
+  1. `poll_bridge()` wrapped `bridge.fetch()` in `except Exception: return`, commented "transient
+     network hiccup." That is true of a timeout and false of a 401, and the code could not tell them
+     apart. Every failure became invisible, forever.
+  2. Preflight checked that a bridge URL was **configured**, never that it **worked**. Configuration
+     is not liveness.
+  The trigger was a time bomb with no alarm: Firebase test-mode rules **expire ~30 days after the
+  database is created**, so a mailbox that worked on draft day silently stops later.
+- **Fix.** `bridge.classify(exc)` → `(kind, human message)`, pure and unit-tested (20 checks), which
+  separates **permanent** (`denied` 401/403, `missing` 404, `bad_data`) from **transient** (`offline`).
+  The app now shows `🔴 not reaching the mailbox` plus the real reason *and the fix*, shouts
+  immediately on a permanent error but waits one extra tick (~8s) on a network blip, and forces
+  exactly ONE rerun on the 0→failing transition (the caption lives outside the fragment, and during
+  an outage no picks arrive to trigger a rerun — which is precisely why the dot stayed green). Added
+  a **Test connection** button so the pipe can be verified without opening the browser console, and
+  preflight now **actually fetches the mailbox** and FAILS (not warns) on a permanent error: a bridge
+  that is configured but broken is strictly worse than no bridge, because you plan around it.
+- **Principle.** Check **liveness, not configuration** — "a URL is set" and "the thing answers" are
+  different claims, and only the second one is worth a green light. A catch-all `except` that hides a
+  permanent failure is the same bug as a hardcoded number: it reports something it never measured.
+  Any external dependency with an expiry needs an alarm, because nothing else will tell you.
+  (Principles 3, 4, 5)
+
+---
+
 ## L57 — A MEDIAN OVER A BIMODAL DISTRIBUTION IS NOT A POLICY (Aug 2026)
 - **The user caught this, from memory of his own mocks: "in every single mock it ALWAYS takes Josh
   Allen in round 2 or 3, so I don't get what you're saying about the average being round 8."** He was
