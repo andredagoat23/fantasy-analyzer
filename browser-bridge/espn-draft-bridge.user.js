@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fantasy Analyzer — Draft Bridge (ESPN)
 // @namespace    https://github.com/andredagoat23/fantasy-analyzer
-// @version      0.3.0
+// @version      0.4.0
 // @description  Forwards your live ESPN draft picks + league shape to the Fantasy Analyzer app (via a Firebase mailbox).
 // @author       Fantasy Analyzer
 // @match        https://*.espn.com/*
@@ -23,6 +23,36 @@
   // true = print discovery info to the browser console (F12). Turn off once it's tuned.
   const DEBUG = true;
   // ============================================================================
+
+  // Short name of the mailbox we're sending to — shown in the badge so a WRONG or unedited
+  // BRIDGE_URL (line 17) is visible at a glance instead of picks quietly going to someone else.
+  const HOST = BRIDGE_URL.replace(/^https?:\/\//, '').split('.')[0];
+
+  // Say the RIGHT thing about a failure. "check the URL" is wrong for a 401 and sends you
+  // debugging the wrong half — the app side had exactly this bug (lesson L59).
+  function why(status) {
+    if (status === 401 || status === 403)
+      return 'mailbox DENIED — Firebase rules expired. Realtime Database → Rules → set .read/.write true → Publish.';
+    if (status === 404) return 'mailbox not found (404) — BRIDGE_URL on line 17 is wrong.';
+    if (status) return 'mailbox returned HTTP ' + status + '.';
+    return "can't reach the mailbox (network).";
+  }
+
+  // Last known mailbox state. It has to PERSIST: you test the pipe from an ordinary ESPN page, and
+  // the idle tick below repaints the badge every 2s — without this, a red "mailbox DENIED" was
+  // overwritten by "idle" one tick later and you'd never see it.
+  let mailboxMsg = 'checking mailbox…';
+
+  // Probe the mailbox once at load so a dead pipe is obvious BEFORE the draft starts, not at pick 3.
+  function check() {
+    return fetch(BRIDGE_URL + '/draft.json')
+      .then((r) => {
+        mailboxMsg = r.ok ? '🟢 mailbox OK (' + HOST + ')' : '🔴 ' + why(r.status);
+        hud(mailboxMsg);
+        return r.ok;
+      })
+      .catch(() => { mailboxMsg = '🔴 ' + why(0); hud(mailboxMsg); return false; });
+  }
 
   // Locked against ESPN's live draft room (mock-draft capture, 2026). The "Pick History" grid is
   // a virtualized React fixed-data-table: one table per round, each row = 6 cells in a fixed order
@@ -57,8 +87,12 @@
     if (payload === lastPayload) return;      // unchanged — skip
     lastPayload = payload;
     fetch(BRIDGE_URL + '/draft.json', { method: 'PUT', body: payload })
-      .then((r) => { if (!r.ok) throw new Error(r.status); log('sent', picks.length, 'picks'); hud(`🟢 ${picks.length} picks sent`); })
-      .catch((e) => { log('send FAILED', e); hud('🔴 send failed — check the URL'); });
+      .then((r) => {
+        if (!r.ok) { log('send FAILED', r.status); mailboxMsg = '🔴 ' + why(r.status); hud(mailboxMsg); lastPayload = ''; return; }
+        log('sent', picks.length, 'picks');
+        hud(`🟢 ${picks.length} picks sent (${HOST})`);
+      })
+      .catch((e) => { log('send FAILED', e); mailboxMsg = '🔴 ' + why(0); hud(mailboxMsg); lastPayload = ''; });
   }
 
   // ---- league shape from ESPN's own API (read once) --------------------------
@@ -143,7 +177,7 @@
   // ---- main loop -------------------------------------------------------------
   let metaTries = 0;
   setInterval(() => {
-    if (!inDraftRoom()) { hud('idle — open your draft room'); return; }
+    if (!inDraftRoom()) { hud('idle — open your draft room · ' + mailboxMsg); return; }
     // Read the league shape once (retry a few times in case the API isn't ready at page load).
     if (!meta && metaTries < 10) {
       metaTries += 1;
@@ -173,7 +207,7 @@
     }
     hudEl.textContent = 'FA Bridge · ' + text;
   }
-  const bootHud = () => hud('waiting for picks…');
+  const bootHud = () => { hud('checking mailbox…'); check(); };
   if (document.body) bootHud(); else window.addEventListener('DOMContentLoaded', bootHud);
 
   // ---- console helpers for tuning & testing ----------------------------------
@@ -185,6 +219,8 @@
       console.log('[FA-Bridge]', rounds.length, 'round tables,', rows.length, 'rows. scrape() ->');
       console.table(scrape());
     },
+    // Re-probe the mailbox on demand — the first thing to run if picks aren't showing up.
+    check() { return check(); },
     ws() { console.log('[FA-Bridge] last WS messages:', wsSeen); return wsSeen; },
     picks() { return picks; },
     meta() { console.log('[FA-Bridge] league shape:', meta); return meta; },
@@ -194,5 +230,5 @@
     clear() { picks = []; seen.clear(); meta = null; metaTries = 0; lastPayload = ''; fetch(BRIDGE_URL + '/draft.json', { method: 'DELETE' }); },
   };
 
-  log('loaded. Commands: FAB.test(), FAB.dom(), FAB.ws(), FAB.picks(), FAB.meta(), FAB.clear()');
+  log('loaded. Commands: FAB.check(), FAB.test(), FAB.dom(), FAB.ws(), FAB.picks(), FAB.meta(), FAB.clear()');
 })();

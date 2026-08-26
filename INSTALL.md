@@ -116,26 +116,29 @@ Which site is their draft on? This changes everything:
 
 #### ESPN path
 
-**⚠️ Step 0 is not optional — the mailbox is currently dead.** Verified Aug 16: the Firebase
-database at `fantasy-analyzer-3741d` answers **HTTP 401 `{"error":"Permission denied"}`** on both
-read and write. Firebase test-mode rules expire ~30 days after creation and this one was made
-Jul 17. Until it is fixed the userscript posts into a void — **and the app still shows a green
-"🟢 live" light**, because `poll_bridge()` swallows every error (`app_pages/draft.py`). That is the
-worst way for this to fail on draft day.
+**Mailbox status: WORKING as of this check** — read and write both return 200, and it currently
+holds **192 picks** (your completed Aug 7 draft). It was returning `401 Permission denied` earlier
+today; Firebase test-mode rules expire ~30 days after the database is created, so expect this to
+happen again and re-check before any draft.
 
-- [ ] **0. Fix (or replace) the mailbox.** Two choices:
-  - **They make their own** (recommended, ~10 min, total isolation): console.firebase.google.com →
-    **Add project** → skip Analytics → **Build → Realtime Database → Create Database** → pick a
-    region → **Start in test mode**. Copy the URL shown at the top
-    (`https://<project>-default-rtdb.firebaseio.com`). Then go to the **Rules** tab and replace the
-    expiring timestamp rule with a permanent one so this doesn't happen to them in 30 days:
-    ```json
-    { "rules": { ".read": true, ".write": true } }
-    ```
-    Press **Publish**.
-  - **Or reuse yours** — same Rules fix on project `fantasy-analyzer-3741d`. But then you share one
-    mailbox: **if you both draft at the same time you'll see each other's picks**, because everything
-    reads the same `/draft.json` path. Own database is cleaner.
+- [ ] **0a. Make the rules permanent** so it can't expire mid-season. Firebase console → your
+  project → **Build → Realtime Database → Rules**. If the rule contains a timestamp, replace it:
+  ```json
+  { "rules": { ".read": true, ".write": true } }
+  ```
+  Press **Publish**.
+- [ ] **0b. CLEAR THE MAILBOX before their draft.** It still holds all 192 picks from Aug 7. If you
+  don't clear it, the app will load a completed draft the moment it connects and every player will
+  show as taken. From the ESPN page console: `FAB.clear()`. Or:
+  ```bash
+  curl -X DELETE "https://fantasy-analyzer-3741d-default-rtdb.firebaseio.com/draft.json"
+  ```
+- [ ] **0c. Give them their own database** (recommended, ~10 min) so you don't share one mailbox:
+  console.firebase.google.com → **Add project** → skip Analytics → **Build → Realtime Database →
+  Create Database** → pick a region → **Start in test mode**, then immediately apply the permanent
+  rules from 0a. Copy the URL shown at the top. Sharing yours means **if you both draft at the same
+  time you see each other's picks**, since everything reads the same `/draft.json` path.
+
 - [ ] **1. Install the Tampermonkey extension** from their browser's extension store
       (Chrome/Edge/Firefox/Safari).
 - [ ] **2. Tampermonkey dashboard → the `+` tab** ("Create a new script").
@@ -157,8 +160,12 @@ worst way for this to fail on draft day.
 
 #### Test the pipe — do this BEFORE draft day, no draft required
 
-- [ ] **8.** Open any ESPN fantasy page (`fantasy.espn.com`). A small **"FA Bridge"** badge should
-      appear bottom-right. No badge = the script didn't load; re-check step 6.
+- [ ] **8.** Open any ESPN fantasy page (`fantasy.espn.com`). The **"FA Bridge"** badge appears
+      bottom-right and now **probes the mailbox on load** — it should read
+      `idle — open your draft room · 🟢 mailbox OK (<project>)`. A red badge names the exact problem
+      (`🔴 mailbox DENIED — Firebase rules expired…` / `🔴 mailbox not found (404) — BRIDGE_URL on
+      line 17 is wrong`). No badge at all = the script didn't load; re-check step 6.
+- [ ] **8b.** Re-probe any time with `FAB.check()` in the console.
 - [ ] **9.** Press **F12 → Console**, type `FAB.test()` and hit Enter. It fires one fake pick.
 - [ ] **10.** In the app's draft board: **"browser bridge · 1 pick received"**, and
       **Bijan Robinson** disappears from the board within ~4 seconds.
