@@ -1,9 +1,11 @@
 // ==UserScript==
 // @name         Fantasy Analyzer — Draft Bridge (ESPN)
 // @namespace    https://github.com/andredagoat23/fantasy-analyzer
-// @version      0.4.0
+// @version      0.4.1
 // @description  Forwards your live ESPN draft picks + league shape to the Fantasy Analyzer app (via a Firebase mailbox).
 // @author       Fantasy Analyzer
+// @updateURL    https://raw.githubusercontent.com/andredagoat23/fantasy-analyzer/main/browser-bridge/espn-draft-bridge.user.js
+// @downloadURL  https://raw.githubusercontent.com/andredagoat23/fantasy-analyzer/main/browser-bridge/espn-draft-bridge.user.js
 // @match        https://*.espn.com/*
 // @run-at       document-start
 // @grant        none
