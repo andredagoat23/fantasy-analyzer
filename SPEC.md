@@ -61,7 +61,7 @@
 - Any other quirky rule: 1 pt per 25 Kick Return Yards, 1 pt per 10 punt return yards, Rest is standard
 
 ### Source
-- Pulled from: LCS 9th Grade Fantasy Football League on ESPN
+- Pulled from: My Fantasy Football Leagues scoring settings on ESPN
 - Date confirmed: 2026-06-15
 ## Data sources
 1. Sleeper API — player metadata (working as of 6/3)
