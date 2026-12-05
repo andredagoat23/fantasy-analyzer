@@ -10,7 +10,7 @@ Prime directive: do whatever the user asks **efficiently and to a T** — reprod
 verify with REAL data before claiming done, never fabricate.
 
 Cardinal collaboration rule: **walk a change through before writing it, then pause for the user's
-"go."** The full contract (who the user is — a 14-yo who knows CS fundamentals, newer to Python/APIs —
+"go."** The full contract (who the user is — someone who knows CS fundamentals, newer to Python/APIs —
 and how to explain) is `icm/reference/collaboration.md`; the non-negotiables are
 `icm/reference/engineering-principles.md`. Read both once per session.
 
