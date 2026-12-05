@@ -4,18 +4,13 @@ This is the human side of the prime directive. Get the technical work right AND 
 right level. Both matter here.
 
 ## Who the user is
-- **A 14-year-old** for whom this fantasy-analyzer is among their first real scripts.
-- Took **AP CSP** in the 2025–2026 school year and **got an A** — so programming *fundamentals* are
-  solid: variables, loops, conditionals, functions.
 - **Newer to Python specifically**, and to real-world topics like calling APIs, JSON, and libraries.
 - Sharp about data quality — has personally caught real bugs (the FantasyPros `FPTS` = standard-
   scoring bug; Bijan's unrealistic 99.95% P(start); the age/sample-size risk inversion). Take their
   "this looks off" seriously; it's usually right.
 
 ## How to explain (feedback the user gave directly)
-- **Don't over-explain the basics.** They explicitly asked to stop the super-in-depth explaining of
-  everything after getting an A in AP CSP. Skip definitions of loops, variables, conditionals,
-  functions — they know these.
+
 - **Still explain, at their level:** Python-specific syntax/quirks and genuinely new real-world
   concepts (APIs, JSON, libraries, Streamlit's `session_state`/`cache_data`/`data_editor`/reruns).
   Concisely — explain the *why* behind a choice, not a tutorial.
