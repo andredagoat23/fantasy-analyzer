@@ -124,7 +124,6 @@ Assume the Blueprint itself is read and acted on *after* the draft, with the 202
 
 A single-page **Streamlit** app (`app.py`) running the user's personal draft board during a live ESPN snake draft. **12-team, custom-scoring PPR, single user, no auth.** v1.0 was a math-based recommender reading `value_board.csv`; v1.1 added a Claude advisor; a live-draft bridge syncs ESPN and Sleeper picks. Deploys to Streamlit Community Cloud on push to `main`.
 
-The user is 14, has taken AP CSP, has solid CS fundamentals, and is newer to Python and APIs. Explain new concepts and Python-specific quirks; do not over-explain fundamentals.
 
 ### 1.2 The methodology workspace (ICM)
 
