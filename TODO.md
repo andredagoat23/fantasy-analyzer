@@ -134,8 +134,7 @@ Trying to ship all three by Week 1 means shipping three broken things.
 ## Before charging money — legal/business gate (unchanged, still true)
 
 Free testing with friends is fine. Money changes all of this.
-- [ ] **Get Dad in the loop** — Stripe needs someone 18+ and probably an LLC; a 14-year-old can't take
-  payments or sign a data license.
+
 - [ ] **Licensed data can't ship in a paid product as-is:**
   - FantasyPros **ECR + ADP** (`load_ecr.py`, `load_fp_adp.py`) — licensed.
   - Vegas totals from **firstdown.studio** — scraped/gray-area.
